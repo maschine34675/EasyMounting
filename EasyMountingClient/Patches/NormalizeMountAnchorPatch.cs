@@ -2,6 +2,7 @@ using System.Reflection;
 using HarmonyLib;
 using SPT.Reflection.Patching;
 using UnityEngine;
+using EFT.WeaponMounting;
 
 namespace EasyMountingClient.Patches
 {
@@ -9,18 +10,18 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(GClass2667), nameof(GClass2667.TryMountWeapon));
+            return AccessTools.Method(typeof(WeaponMountingComponent), nameof(WeaponMountingComponent.TryMountWeapon));
         }
 
         [PatchPrefix]
-        static void Prefix(GClass2667 __instance)
+        static void Prefix(WeaponMountingComponent __instance)
         {
             if (!Plugin.NormalizeSwappedMountAnchors.Value)
             {
                 return;
             }
 
-            var spring = __instance.PlayerSpring_0;
+            var spring = __instance._playerSpring;
             Vector3 anchor = spring.MountingRotationCenter;
             if (Mathf.Abs(anchor.x) <= Mathf.Abs(anchor.y))
             {

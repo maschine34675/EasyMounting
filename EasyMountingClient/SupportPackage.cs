@@ -12,6 +12,7 @@ using Comfort.Common;
 using UnityEngine;
 using BepInExPaths = BepInEx.Paths;
 using CompressionLevel = System.IO.Compression.CompressionLevel;
+using EFT;
 
 namespace EasyMountingClient
 {
@@ -269,13 +270,13 @@ namespace EasyMountingClient
             sb.AppendLine("== Server-provided MountingSettings (as received by this client) ==");
             try
             {
-                if (!Singleton<BackendConfigSettingsClass>.Instantiated)
+                if (!Singleton<GlobalConfiguration>.Instantiated)
                 {
                     sb.AppendLine("(not available yet - generate the package after logging in or while in a raid)");
                 }
                 else
                 {
-                    var mountingSettings = Singleton<BackendConfigSettingsClass>.Instance.MountingSettings;
+                    var mountingSettings = Singleton<GlobalConfiguration>.Instance.MountingSettings;
                     DumpProperties(sb, "MovementSettings", mountingSettings.MovementSettings);
                     DumpProperties(sb, "PointDetectionSettings", mountingSettings.PointDetectionSettings);
                 }

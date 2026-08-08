@@ -3,7 +3,7 @@
 An SPT mod bundle that makes bipod deployment and weapon mounting (ledges, windowsills,
 railings, etc.) far less picky about the surface. Two parts, shipped together:
 
-- **Server mod** (`SPT/user/mods/EasyMounting`) - relaxes the surface-detection tolerances stored in
+- **Server mod** (`SPT_Runtime/user/mods/EasyMounting`) - relaxes the surface-detection tolerances stored in
   `globals.json` via simple presets. Handles the vast majority of cases on its own.
 - **Client plugin** (`BepInEx/plugins/maschine-EasyMounting.Client.dll`) - patches the handful of
   mounting checks hardcoded in the game client that no server config can reach, up to and
@@ -228,7 +228,7 @@ list. Review the files before posting the zip publicly.
 
 ## Installation
 
-- Server mod: copy the `EasyMounting` folder into `SPT/user/mods/`.
+- Server mod: copy the `EasyMounting` folder into `SPT_Runtime/user/mods/`.
 - Client plugin: copy `maschine-EasyMounting.Client.dll` into `BepInEx/plugins/`.
 
 ## Limitations / fragility

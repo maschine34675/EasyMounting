@@ -1,4 +1,5 @@
 using SPTarkov.Server.Core.Models.Eft.Common;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 
 namespace EasyMounting.Config;
 public static class MountingPresets
@@ -157,8 +158,8 @@ public static class MountingPresets
     }
     public static void ApplyMovement(MountingMovementSettings target, Preset preset)
     {
-        target.PitchLimitHorizontal = new XYZ { X = preset.PitchHorizontalMin, Y = preset.PitchHorizontalMax, Z = 0 };
-        target.PitchLimitHorizontalBipod = new XYZ { X = preset.PitchHorizontalBipodMin, Y = preset.PitchHorizontalBipodMax, Z = 0 };
-        target.PitchLimitVertical = new XYZ { X = preset.PitchVerticalMin, Y = preset.PitchVerticalMax, Z = 0 };
+        target.PitchLimitHorizontal = new Vector3 { X = (float)preset.PitchHorizontalMin, Y = (float)preset.PitchHorizontalMax, Z = 0 };
+        target.PitchLimitHorizontalBipod = new Vector3 { X = (float)preset.PitchHorizontalBipodMin, Y = (float)preset.PitchHorizontalBipodMax, Z = 0 };
+        target.PitchLimitVertical = new Vector3 { X = (float)preset.PitchVerticalMin, Y = (float)preset.PitchVerticalMax, Z = 0 };
     }
 }

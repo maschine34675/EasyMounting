@@ -6,6 +6,7 @@ using EFT.WeaponMounting;
 using HarmonyLib;
 using SPT.Reflection.Patching;
 using UnityEngine;
+using EFT.WeaponMountingStates;
 
 namespace EasyMountingClient.Patches
 {
@@ -55,7 +56,7 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(GClass2666), "method_0");
+            return AccessTools.Method(typeof(MountingPointDetectionSystem), "OnHorizontalMountingPointFound");
         }
 
         [PatchPostfix]
@@ -73,7 +74,7 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(GClass2666), "method_2");
+            return AccessTools.Method(typeof(MountingPointDetectionSystem), "OnNothingFound");
         }
 
         [PatchPostfix]
@@ -87,11 +88,11 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(GClass2667), "method_4");
+            return AccessTools.Method(typeof(WeaponMountingComponent), "TrySetPlayerMountingPointData");
         }
 
         [PatchPostfix]
-        static void Postfix(GClass2667 __instance, MountPointData mountPointData, bool __result)
+        static void Postfix(WeaponMountingComponent __instance, MountPointData mountPointData, bool __result)
         {
             if (!MountDebugLog.Enabled)
             {
@@ -103,8 +104,8 @@ namespace EasyMountingClient.Patches
                 return;
             }
 
-            var data = __instance.MovementContext_0.PlayerMountingPointData;
-            var playerPos = __instance.MovementContext_0.TransformPosition;
+            var data = __instance._movementContext.PlayerMountingPointData;
+            var playerPos = __instance._movementContext.TransformPosition;
             float dist = (playerPos - data.PlayerTargetPos).magnitude;
             MountDebugLog.Log(
                 $"Validation ACCEPTED point {MountDebugLog.V(mountPointData.MountPoint)}: " +
@@ -179,11 +180,11 @@ namespace EasyMountingClient.Patches
 
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(IdleWeaponMountingStateClass), nameof(IdleWeaponMountingStateClass.ManualAnimatorMoveUpdate));
+            return AccessTools.Method(typeof(IdleWeaponMountingState), nameof(IdleWeaponMountingState.ManualAnimatorMoveUpdate));
         }
 
         [PatchPostfix]
-        static void Postfix(IdleWeaponMountingStateClass __instance)
+        static void Postfix(IdleWeaponMountingState __instance)
         {
             if (!MountDebugLog.Enabled || Time.time < _nextLogTime)
             {
@@ -193,8 +194,8 @@ namespace EasyMountingClient.Patches
 
             try
             {
-                var player = __instance.Player_0;
-                var data = __instance.PlayerMountingPointData_0;
+                var player = __instance._player;
+                var data = __instance._mountingPointData;
                 var pwa = player.ProceduralWeaponAnimation;
                 bool bipodBranch = data.MountPointData.MountSideDirection == EMountSideDirection.Forward && pwa.IsBipodUsed;
                 Vector3 anchorLocal = bipodBranch

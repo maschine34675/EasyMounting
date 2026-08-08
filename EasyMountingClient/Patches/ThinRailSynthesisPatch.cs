@@ -29,22 +29,22 @@ namespace EasyMountingClient.Patches
             public Vector3 BestTop = Vector3.negativeInfinity;
         }
 
-        public static Result Run(GClass2666 inst)
+        public static Result Run(MountingPointDetectionSystem inst)
         {
-            var s = inst.ImountingPointDetectionSettings_0;
-            Vector3 fwd = inst.Vector3_1;
+            var s = inst._pointDetectionSettings;
+            Vector3 fwd = inst._gridRootForward;
             if (fwd == Vector3.zero)
             {
                 return null;
             }
 
             var r = new Result();
-            Vector3 p = inst.Vector3_0;
-            p.y -= inst.Float_0;
-            float top = Mathf.Clamp(p.y + s.VerticalGridSize / 2f, s.GridMinHeight + inst.Float_1, s.GridMaxHeight + inst.Float_1);
-            float bottom = Mathf.Clamp(p.y - s.VerticalGridSize / 2f, s.GridMinHeight + inst.Float_1, s.GridMaxHeight + inst.Float_1);
-            r.GridSize = Mathf.Abs(top - bottom) + Mathf.Abs(inst.Float_1 / 2f);
-            p.y = inst.Float_0 + top;
+            Vector3 p = inst._gridRootPos;
+            p.y -= inst._baseHeight;
+            float top = Mathf.Clamp(p.y + s.VerticalGridSize / 2f, s.GridMinHeight + inst._horizontalHeightOffset, s.GridMaxHeight + inst._horizontalHeightOffset);
+            float bottom = Mathf.Clamp(p.y - s.VerticalGridSize / 2f, s.GridMinHeight + inst._horizontalHeightOffset, s.GridMaxHeight + inst._horizontalHeightOffset);
+            r.GridSize = Mathf.Abs(top - bottom) + Mathf.Abs(inst._horizontalHeightOffset / 2f);
+            p.y = inst._baseHeight + top;
             r.ColumnTop = p;
             r.Steps = s.VerticalGridStepsAmount;
             r.StepSize = r.GridSize / r.Steps;
@@ -54,14 +54,14 @@ namespace EasyMountingClient.Patches
             for (int i = 0; i < r.Steps; i++)
             {
                 Vector3 origin = p + Vector3.down * (i * r.StepSize);
-                r.HasHit[i] = Physics.Raycast(origin, fwd, out r.Hits[i], s.RaycastDistance, inst.LayerMask_0.value);
+                r.HasHit[i] = Physics.Raycast(origin, fwd, out r.Hits[i], s.RaycastDistance, inst._mainDetectionLayer.value);
             }
             float bestHeightDelta = float.MaxValue;
             int lastSelected = 0;
             for (int i = 0; i < r.Steps; i++)
             {
                 bool isNewEdge = i == 0 || !r.HasHit[i - 1] || r.Hits[i - 1].distance > s.EdgeDetectionDistance;
-                float heightDelta = r.HasHit[i] ? Mathf.Abs(r.Hits[i].point.y - inst.Vector3_0.y) : float.MaxValue;
+                float heightDelta = r.HasHit[i] ? Mathf.Abs(r.Hits[i].point.y - inst._gridRootPos.y) : float.MaxValue;
                 if (r.HasHit[i] && r.Hits[i].distance <= s.EdgeDetectionDistance &&
                     ((isNewEdge && bestHeightDelta > heightDelta) ||
                      (r.EdgeHit.distance - r.Hits[i].distance > s.EdgeDetectionDistance * 0.2f && lastSelected == i - 1)))
@@ -79,7 +79,7 @@ namespace EasyMountingClient.Patches
                 return r;
             }
             Vector3 clearOrigin = r.EdgeHit.point + Vector3.up * s.SecondCheckVerticalGridOffset;
-            r.ClearanceBlocked = Physics.Raycast(clearOrigin, fwd, out r.ClearanceHit, s.SecondCheckVerticalGridSize, inst.LayerMask_0.value);
+            r.ClearanceBlocked = Physics.Raycast(clearOrigin, fwd, out r.ClearanceHit, s.SecondCheckVerticalGridSize, inst._mainDetectionLayer.value);
             if (r.ClearanceBlocked)
             {
                 return r;
@@ -92,7 +92,7 @@ namespace EasyMountingClient.Patches
             for (int j = 0; j < steps2; j++)
             {
                 Vector3 origin = clearOrigin + fwd * (j * step2);
-                r.ProbeHasHit[j] = Physics.Raycast(origin, Vector3.down, out r.ProbeHits[j], s.SecondCheckVerticalDistance, inst.LayerMask_0.value);
+                r.ProbeHasHit[j] = Physics.Raycast(origin, Vector3.down, out r.ProbeHits[j], s.SecondCheckVerticalDistance, inst._mainDetectionLayer.value);
                 if (!r.ProbeHasHit[j])
                 {
                     continue;
@@ -120,7 +120,7 @@ namespace EasyMountingClient.Patches
 
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(GClass2666), nameof(GClass2666.FindMountingPoint));
+            return AccessTools.Method(typeof(MountingPointDetectionSystem), nameof(MountingPointDetectionSystem.FindMountingPoint));
         }
 
         [PatchPrefix]
@@ -134,7 +134,7 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(GClass2666), nameof(GClass2666.FindMountingPointProne));
+            return AccessTools.Method(typeof(MountingPointDetectionSystem), nameof(MountingPointDetectionSystem.FindMountingPointProne));
         }
 
         [PatchPrefix]
@@ -147,11 +147,11 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(GClass2666), "method_2");
+            return AccessTools.Method(typeof(MountingPointDetectionSystem), "OnNothingFound");
         }
 
         [PatchPostfix]
-        static void Postfix(GClass2666 __instance)
+        static void Postfix(MountingPointDetectionSystem __instance)
         {
             bool debug = MountDebugLog.Enabled;
             bool synth = Plugin.SynthesizeThinRailPoints.Value;
@@ -198,16 +198,16 @@ namespace EasyMountingClient.Patches
                 Plugin.Log.LogWarning("[MountDebug] Deep scan/synthesis failed: " + ex);
             }
         }
-        static bool StateGuardsPass(GClass2666 inst)
+        static bool StateGuardsPass(MountingPointDetectionSystem inst)
         {
-            if (Mathf.Abs(inst.Vector3_1.y) > 0.01f)
+            if (Mathf.Abs(inst._gridRootForward.y) > 0.01f)
             {
                 return false;
             }
-            return (inst.Transform_0.position - inst.Vector3_0).sqrMagnitude <= 0.25f;
+            return (inst._gridRoot.position - inst._gridRootPos).sqrMagnitude <= 0.25f;
         }
 
-        static void TrySynthesize(GClass2666 inst, ScanEmulation.Result r)
+        static void TrySynthesize(MountingPointDetectionSystem inst, ScanEmulation.Result r)
         {
             if (r.EdgeIdx < 0 || !StateGuardsPass(inst))
             {
@@ -218,7 +218,7 @@ namespace EasyMountingClient.Patches
                 return;
             }
 
-            var s = inst.ImountingPointDetectionSettings_0;
+            var s = inst._pointDetectionSettings;
             Vector3 point;
             string source;
             if (!r.BestTop.Equals(Vector3.negativeInfinity))
@@ -245,15 +245,15 @@ namespace EasyMountingClient.Patches
             dir.Normalize();
 
             Plugin.Log.LogInfo($"Synthesizing mount point from {source} at {MountDebugLog.V(point)} on {r.EdgeHit.collider.name}");
-            inst.method_0(new MountPointData(point, dir, EMountSideDirection.Forward));
+            inst.OnHorizontalMountingPointFound(new MountPointData(point, dir, EMountSideDirection.Forward));
         }
 
-        static void LogDump(GClass2666 inst, ScanEmulation.Result r)
+        static void LogDump(MountingPointDetectionSystem inst, ScanEmulation.Result r)
         {
-            var s = inst.ImountingPointDetectionSettings_0;
+            var s = inst._pointDetectionSettings;
             var sb = new StringBuilder();
             sb.AppendLine("DeepScan after NO-POINT result:");
-            sb.AppendLine($"  basePos={MountDebugLog.V(inst.Vector3_0)} fwd={MountDebugLog.V(inst.Vector3_1)} baseY={inst.Float_0:F2} hOff={inst.Float_1:F2} mask=0x{inst.LayerMask_0.value:X}");
+            sb.AppendLine($"  basePos={MountDebugLog.V(inst._gridRootPos)} fwd={MountDebugLog.V(inst._gridRootForward)} baseY={inst._baseHeight:F2} hOff={inst._horizontalHeightOffset:F2} mask=0x{inst._mainDetectionLayer.value:X}");
             sb.AppendLine($"  stage1: column top y={r.ColumnTop.y:F2} span={r.GridSize:F2}m steps={r.Steps} rayLen={s.RaycastDistance:F2} edgeDist={s.EdgeDetectionDistance:F2}");
 
             AppendGroupedRows(sb, r.Steps,

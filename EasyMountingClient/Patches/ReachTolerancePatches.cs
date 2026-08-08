@@ -6,6 +6,7 @@ using EFT;
 using HarmonyLib;
 using SPT.Reflection.Patching;
 using UnityEngine;
+using EFT.WeaponMountingStates;
 
 namespace EasyMountingClient.Patches
 {
@@ -24,7 +25,7 @@ namespace EasyMountingClient.Patches
             {
                 Vector3 p1 = current + Vector3.up * 0.5f;
                 Vector3 p2 = current + Vector3.up * 1.4f;
-                if (Physics.CapsuleCast(p1, p2, 0.3f, delta.normalized, delta.magnitude, LayerMaskClass.PlayerStaticCollisionsMask))
+                if (Physics.CapsuleCast(p1, p2, 0.3f, delta.normalized, delta.magnitude, LayersMaskController.PlayerStaticCollisionsMask))
                 {
                     return;
                 }
@@ -69,7 +70,7 @@ namespace EasyMountingClient.Patches
 
             if (replaced != 1)
             {
-                Plugin.Log.LogError($"ReachTolerance transpiler (method_2 snap): expected exactly 1 TransformPosition assignment, found {replaced} - the collision-checked snap may be inactive.");
+                Plugin.Log.LogError($"ReachTolerance transpiler (TryApproachTargetPosition snap): expected exactly 1 TransformPosition assignment, found {replaced} - the collision-checked snap may be inactive.");
             }
             return list;
         }
@@ -79,7 +80,7 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(IdleWeaponMountingStateClass), nameof(IdleWeaponMountingStateClass.ManualAnimatorMoveUpdate));
+            return AccessTools.Method(typeof(IdleWeaponMountingState), nameof(IdleWeaponMountingState.ManualAnimatorMoveUpdate));
         }
 
         [PatchTranspiler]
@@ -93,13 +94,13 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(IdleWeaponMountingStateClass), "method_2");
+            return AccessTools.Method(typeof(IdleWeaponMountingState), "TryApproachTargetPosition");
         }
 
         [PatchTranspiler]
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
-            return ReachTolerance.ReplaceSnap(ReachTolerance.ReplaceTolerance(instructions, "method_2"));
+            return ReachTolerance.ReplaceSnap(ReachTolerance.ReplaceTolerance(instructions, "TryApproachTargetPosition"));
         }
     }
 }

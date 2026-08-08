@@ -13,7 +13,7 @@ namespace EasyMountingClient
     {
         public const string PluginGuid = "com.maschine.EasyMounting";
         public const string PluginName = "maschine-EasyMounting";
-        public const string PluginVersion = "1.2.0";
+        public const string PluginVersion = "2.0.0";
 
         public static ManualLogSource Log;
         internal static ConfigFile BoundConfig;

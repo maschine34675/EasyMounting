@@ -11,7 +11,7 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Constructor(typeof(GClass2666), new[]
+            return AccessTools.Constructor(typeof(MountingPointDetectionSystem), new[]
             {
                 typeof(IMountingPointDetectionSettings),
                 typeof(WeaponMountingView)
@@ -19,26 +19,26 @@ namespace EasyMountingClient.Patches
         }
 
         [PatchPostfix]
-        static void Postfix(GClass2666 __instance)
+        static void Postfix(MountingPointDetectionSystem __instance)
         {
             if (!Plugin.Enabled.Value)
             {
-                Plugin.Log.LogInfo("Disabled via config - LayerMask_0 left at vanilla value: " + Describe(__instance.LayerMask_0));
+                Plugin.Log.LogInfo("Disabled via config - _mainDetectionLayer left at vanilla value: " + Describe(__instance._mainDetectionLayer));
                 return;
             }
 
             LayerMask extra = 0;
             if (Plugin.IncludeLowPolyCollider.Value)
             {
-                extra |= LayerMaskClass.LowPolyColliderLayerMask;
+                extra |= LayersMaskController.LowPolyColliderLayerMask;
             }
             if (Plugin.IncludeDoorCollider.Value)
             {
-                extra |= 1 << LayerMaskClass.DoorLayer;
+                extra |= 1 << LayersMaskController.DoorLayer;
             }
 
-            __instance.LayerMask_0 |= extra;
-            Plugin.Log.LogInfo("Ledge/railing mount-point LayerMask_0 is now: " + Describe(__instance.LayerMask_0));
+            __instance._mainDetectionLayer |= extra;
+            Plugin.Log.LogInfo("Ledge/railing mount-point _mainDetectionLayer is now: " + Describe(__instance._mainDetectionLayer));
         }
 
         private static string Describe(LayerMask mask)

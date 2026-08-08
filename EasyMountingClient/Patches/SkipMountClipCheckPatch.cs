@@ -1,6 +1,7 @@
 using System.Reflection;
 using HarmonyLib;
 using SPT.Reflection.Patching;
+using EFT.WeaponMounting;
 
 namespace EasyMountingClient.Patches
 {
@@ -8,17 +9,17 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(GClass2667), "method_5");
+            return AccessTools.Method(typeof(WeaponMountingComponent), "CheckIfTargetPosReachable");
         }
 
         [PatchPrefix]
-        static bool Prefix(GClass2667 __instance, ref bool __result)
+        static bool Prefix(WeaponMountingComponent __instance, ref bool __result)
         {
             if (!Plugin.SkipClipCheck.Value)
             {
                 return true;
             }
-            __result = __instance.MovementContext_0.IsGrounded;
+            __result = __instance._movementContext.IsGrounded;
             return false;
         }
     }

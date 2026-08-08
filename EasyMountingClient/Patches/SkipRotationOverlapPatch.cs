@@ -3,6 +3,7 @@ using EFT;
 using HarmonyLib;
 using SPT.Reflection.Patching;
 using UnityEngine;
+using EFT.WeaponMountingStates;
 
 namespace EasyMountingClient.Patches
 {

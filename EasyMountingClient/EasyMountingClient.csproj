@@ -8,7 +8,7 @@
     <Nullable>disable</Nullable>
     <Authors>maschine</Authors>
     <Copyright></Copyright>
-    <AssemblyVersion>1.2.0</AssemblyVersion>
+    <AssemblyVersion>2.0.0</AssemblyVersion>
     <FileVersion>$(AssemblyVersion)</FileVersion>
     <Configurations>Debug;Release</Configurations>
     <Version>$(AssemblyVersion)</Version>
