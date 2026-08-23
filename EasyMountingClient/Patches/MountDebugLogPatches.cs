@@ -45,6 +45,10 @@ namespace EasyMountingClient.Patches
             }
             return string.Join(" <- ", names);
         }
+        public static bool IsLocal(MovementContext ctx)
+        {
+            return LocalPlayerCheck.IsLocal(ctx);
+        }
 
         public static string V(Vector3 v)
         {
@@ -124,7 +128,7 @@ namespace EasyMountingClient.Patches
         [PatchPostfix]
         static void Postfix(MovementContext __instance)
         {
-            if (!MountDebugLog.Enabled)
+            if (!MountDebugLog.Enabled || !MountDebugLog.IsLocal(__instance))
             {
                 return;
             }
@@ -148,7 +152,7 @@ namespace EasyMountingClient.Patches
         }
         internal static void LogExit(MovementContext ctx, string what)
         {
-            if (!MountDebugLog.Enabled)
+            if (!MountDebugLog.Enabled || !MountDebugLog.IsLocal(ctx))
             {
                 return;
             }

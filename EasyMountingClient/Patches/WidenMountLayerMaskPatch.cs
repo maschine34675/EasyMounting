@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
+using EFT;
+using EFT.Animations;
 using EFT.WeaponMounting;
 using HarmonyLib;
 using SPT.Reflection.Patching;
@@ -11,19 +13,34 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Constructor(typeof(MountingPointDetectionSystem), new[]
+            return AccessTools.Constructor(typeof(WeaponMountingComponent), new[]
             {
+                typeof(WeaponMountingView),
+                typeof(MovementContext),
+                typeof(ProceduralWeaponAnimation),
                 typeof(IMountingPointDetectionSettings),
-                typeof(WeaponMountingView)
+                typeof(IMountingMovementSettings),
+                typeof(PlayerSpring)
             });
         }
 
         [PatchPostfix]
-        static void Postfix(MountingPointDetectionSystem __instance)
+        static void Postfix(WeaponMountingComponent __instance)
         {
+            if (!IsLocalPlayer(__instance))
+            {
+                return;
+            }
+
+            var detectionSystem = __instance._detectionSystem;
+            if (detectionSystem == null)
+            {
+                return;
+            }
+
             if (!Plugin.Enabled.Value)
             {
-                Plugin.Log.LogInfo("Disabled via config - _mainDetectionLayer left at vanilla value: " + Describe(__instance._mainDetectionLayer));
+                Plugin.Log.LogInfo("Disabled via config - _mainDetectionLayer left at vanilla value: " + Describe(detectionSystem._mainDetectionLayer));
                 return;
             }
 
@@ -37,8 +54,12 @@ namespace EasyMountingClient.Patches
                 extra |= 1 << LayersMaskController.DoorLayer;
             }
 
-            __instance._mainDetectionLayer |= extra;
-            Plugin.Log.LogInfo("Ledge/railing mount-point _mainDetectionLayer is now: " + Describe(__instance._mainDetectionLayer));
+            detectionSystem._mainDetectionLayer |= extra;
+            Plugin.Log.LogInfo("Ledge/railing mount-point _mainDetectionLayer is now: " + Describe(detectionSystem._mainDetectionLayer));
+        }
+        private static bool IsLocalPlayer(WeaponMountingComponent component)
+        {
+            return LocalPlayerCheck.IsLocal(component?._movementContext);
         }
 
         private static string Describe(LayerMask mask)

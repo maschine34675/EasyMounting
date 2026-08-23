@@ -4,3 +4,4 @@ obj/
 LogOutput.log
 log.txt
 dist/
+artifacts/

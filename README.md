@@ -29,7 +29,7 @@ top surface for the scan to find at all.
 
 ## Presets
 
-Switch behavior via `config/config.json` - no rebuild required.
+Switch behavior via `Config/config.json` - no rebuild required.
 
 | Preset | Behavior |
 |---|---|
@@ -40,13 +40,14 @@ Switch behavior via `config/config.json` - no rebuild required.
 
 ## Configuration
 
-Edit `config/config.json` and restart the server:
+Edit `Config/config.json` and restart the server (example - the shipped file lists every
+override key with `null`):
 
 ```json
 {
   "enabled": true,
   "preset": "AnySurface",
-  "logAppliedValues": true,
+  "logAppliedValues": false,
   "overrides": {
     "maxHorizontalMountAngleDotDelta": null,
     "secondCheckVerticalDistance": null
@@ -63,8 +64,8 @@ Edit `config/config.json` and restart the server:
 
 ## What each parameter actually does
 
-All of this comes from tracing the actual scan code (`GClass2666`/`GClass2667` in the client),
-not just the field names.
+All of this comes from tracing the actual scan code (`MountingPointDetectionSystem` /
+`WeaponMountingComponent` in the client), not just the field names.
 
 Weapon mounting without a deployed bipod (ledges, windowsills, railings) works in two passes: a
 coarse sweep that finds the *edge* of an obstacle in front of you, then a fine refine pass that
@@ -133,7 +134,8 @@ plugin patches exactly those.
 ## Configuration
 
 All options live in `BepInEx/config/com.maschine.EasyMounting.cfg` after the first launch, or can
-be edited live via the in-game F12 configuration manager.
+be edited live via the in-game F12 configuration manager, where they appear under friendly names
+(the table below lists the underlying config keys).
 
 ### General
 
@@ -142,7 +144,7 @@ be edited live via the in-game F12 configuration manager.
 | `Enabled` | `true` | Master switch for the layer-mask widening below. |
 | `IncludeLowPolyCollider` | `true` | Adds the `LowPolyCollider` layer to the mount-point raycast mask. Many thin/decorative railings only have collision on this layer (not `HighPolyCollider`), so vanilla's detection rays never hit them at all, no matter how permissive the server-side settings are. |
 | `IncludeDoorCollider` | `false` | Also adds the door low-poly collider layer, for railings/frames near doorways. Off by default: mounts found on a door slab don't reliably register the vanilla dismount-when-door-moves hook, so a door opening under you can leave the weapon anchored in mid-air. |
-| `NormalizeSwappedMountAnchors` | `true` | Some weapons ship a broken mounting anchor with the along-the-barrel offset in the sideways component and a garbage height offset (e.g. TRG M10), making the mounted weapon float ~1m beside the body (and ~20cm above the surface) with stretched arms, plus a ballooned aim window. When the sideways component dominates, the components are swapped into place and the height offset clamped to the healthy range at mount time. Affects vanilla mounts of such weapons too. |
+| `NormalizeSwappedMountAnchors` | `true` | Some weapons ship a broken mounting anchor with the along-the-barrel offset in the sideways component and a garbage height offset (e.g. TRG M10), making the mounted weapon float ~1m beside the body (and ~20cm above the surface) with stretched arms, plus a ballooned aim window. When the sideways component dominates, the components are swapped into place and the height offset clamped to the healthy range at mount time. Affects vanilla mounts of such weapons too. In co-op this corrects your own view only - teammates still see the weapon's vanilla offset pose, because every machine renders a remote player from its own copy of that weapon's rig data. |
 
 ### Cursed
 
@@ -224,7 +226,23 @@ report. By default, generating a new package deletes older ones in the same fold
 (`CleanupOldPackages`), so there's never more than one file to wonder about.
 
 **Privacy note:** game and server logs can contain your in-game profile name and installed mod
-list. Review the files before posting the zip publicly.
+list. In a co-op (Fika) session they also contain other players' data - the BepInEx log carries the
+in-raid chat transcript with everyone's nicknames, and if your machine hosts the server, the bundled
+server logs cover the whole group's session. Review the files before posting the zip publicly.
+
+## Co-op (Fika)
+
+Both halves work in co-op, with a clean split of responsibility:
+
+- The **server mod** must sit on the machine that runs the SPT server, because the relaxed detection
+  values reach every connecting client - including players without the client plugin. That is safe:
+  those values only ever drive the scan a player runs for their own mount attempt.
+- The **client plugin** is per-machine. Its patches are gated to your own player, so nothing it does
+  changes how teammates mount or how their mounts look to you. Mount replication itself is untouched:
+  Fika replays remote mounts through its own movement state, which none of these patches hook.
+- Two cosmetic caveats: `NormalizeSwappedMountAnchors` fixes affected weapons in your view only (see
+  above), and a mount that only succeeded thanks to the `Cursed` options may look slightly different
+  on peers without the plugin.
 
 ## Installation
 
@@ -235,21 +253,24 @@ list. Review the files before posting the zip publicly.
 
 - The server mod only covers what's stored in `globals.json`; it is schema-stable and survives
   game client updates.
-- The client plugin patches BSG's compiled game code directly, targeting their auto-generated
-  internal class names (`GClass2666`, `GClass2667`, `IdleWeaponMountingStateClass`,
-  `MovementContext`). Those numbered `GClassNNNN` names are not stable identifiers - they can
-  shift after any EFT client update, which would break those patches. A missing target logs a
-  registration failure on startup - but note that after renumbering, a `GClassNNNN` name can
-  also resolve to a *different* existing class, in which case a patch may silently apply to the
-  wrong method with no error at all. After a game update, assume the client plugin is broken
-  until re-verified against the new client; the mod targets SPT 4.0.13 specifically.
+- The client plugin patches BSG's compiled game code directly. Since SPT 4.1 the relevant classes
+  carry real names (`MountingPointDetectionSystem`, `WeaponMountingComponent`,
+  `IdleWeaponMountingState`, `MovementContext`), which is a big improvement over the 4.0 line:
+  back then they were auto-generated `GClassNNNN` identifiers that could silently renumber onto a
+  *different* class after an update. That failure mode is gone - but the patches still bind some
+  methods by name string (e.g. `CheckIfTargetPosReachable`, `TryApproachTargetPosition`,
+  `OnNothingFound`), read private fields, and rewrite one specific float constant via transpiler.
+  A rename or refactor on BSG's side makes those fail loudly rather than silently: the affected
+  patch logs a registration error and the startup line reports fewer than the expected patch count
+  (`active, N/M patches applied`). After a game update, check that line before assuming the mod
+  works; the mod targets the SPT 4.1 client.
 - The "Cursed" settings are named that on purpose: they intentionally disable real anti-clipping
   and reachability checks. Expect visible clipping into geometry as the traded-off cost, not a
   bug to report.
 
 ## Requirements
 
-SPT ~4.0.0
+SPT ~4.1.0 (the 4.0 line is frozen at 1.2.0)
 
 ## License
 

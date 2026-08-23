@@ -34,7 +34,7 @@ namespace EasyMountingClient
                     TryAddFile(zip, Path.Combine(BepInExPaths.BepInExRootPath, "LogOutput.log"), "LogOutput.log", notes);
                     TryAddFile(zip, Path.Combine(BepInExPaths.ConfigPath, Plugin.PluginGuid + ".cfg"), Plugin.PluginGuid + ".cfg", notes);
                     TryAddFile(zip,
-                        Path.Combine(BepInExPaths.GameRootPath, "SPT", "user", "mods", "EasyMounting", "Config", "config.json"),
+                        Path.Combine(ServerUserPath(), "mods", "EasyMounting", "Config", "config.json"),
                         "server-config.json", notes);
 
                     AddNewestServerLogs(zip, notes);
@@ -82,8 +82,12 @@ namespace EasyMountingClient
                 "this game client. If you play on a remote server (e.g. Fika), they may not describe the\r\n" +
                 "server you actually play on.\r\n" +
                 "\r\n" +
-                "PRIVACY NOTE: game and server logs can contain your in-game profile name and the list of\r\n" +
-                "installed mods. Review the files before posting the zip publicly.\r\n";
+                "PRIVACY NOTE: game and server logs can contain your in-game profile name and the list\r\n" +
+                "of installed mods. In a co-op session (Fika) they additionally contain OTHER PLAYERS'\r\n" +
+                "data: the BepInEx log carries the in-raid chat transcript with every sender's nickname,\r\n" +
+                "and if this machine hosts the server, the bundled server logs cover the whole group's\r\n" +
+                "session - not just yours. Review the files before posting the zip publicly - you cannot\r\n" +
+                "consent on your teammates' behalf.\r\n";
         }
         private static void CleanupOldPackages(string outDir, string currentZipPath, List<string> notes)
         {
@@ -143,12 +147,25 @@ namespace EasyMountingClient
                 Plugin.Log.LogWarning("Could not set zip archive comment: " + ex.Message);
             }
         }
+        private static string ServerUserPath()
+        {
+            string[] candidates = { "SPT_Runtime", "SPT" };
+            foreach (var candidate in candidates)
+            {
+                string path = Path.Combine(BepInExPaths.GameRootPath, candidate, "user");
+                if (Directory.Exists(path))
+                {
+                    return path;
+                }
+            }
+            return Path.Combine(BepInExPaths.GameRootPath, candidates[0], "user");
+        }
 
         private static void AddNewestServerLogs(ZipArchive zip, List<string> notes)
         {
             try
             {
-                string logsDir = Path.Combine(BepInExPaths.GameRootPath, "SPT", "user", "logs");
+                string logsDir = Path.Combine(ServerUserPath(), "logs");
                 if (!Directory.Exists(logsDir))
                 {
                     notes.Add("missing: " + logsDir + " (no local SPT server, e.g. Fika client)");
