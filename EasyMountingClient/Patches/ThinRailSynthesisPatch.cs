@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Text;
 using EFT.WeaponMounting;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace EasyMountingClient.Patches
@@ -143,22 +143,41 @@ namespace EasyMountingClient.Patches
             StandingScanMarkerPatch.LastScanWasProne = true;
         }
     }
+
+    // Every caller of OnNothingFound has its own inlined copy, so a patch on it never runs. The copies all invoke
+    // OnNoPointFound, which the component subscribes to in its constructor; this adds a second subscriber.
     internal class ThinRailSynthesisPatch : ModulePatch
     {
+        private static MountingPointDetectionSystem _localSystem;
+
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(MountingPointDetectionSystem), "OnNothingFound");
+            return WidenMountLayerMaskPatch.ComponentConstructor();
         }
 
         [PatchPostfix]
-        static void Postfix(MountingPointDetectionSystem __instance)
+        static void Postfix(WeaponMountingComponent __instance)
         {
-            bool debug = MountDebugLog.Enabled;
-            bool synth = Plugin.SynthesizeThinRailPoints.Value;
-            if (!debug && !synth)
+            if (!LocalPlayerCheck.IsLocal(__instance._movementContext))
             {
                 return;
             }
+
+            // The handler reads the system from here. Capturing it would keep every old one alive.
+            _localSystem = __instance._detectionSystem;
+            _localSystem.OnNoPointFound += new Action(OnNoPointFound);
+        }
+
+        private static void OnNoPointFound()
+        {
+            var system = _localSystem;
+            bool debug = MountDebugLog.Enabled;
+            bool synth = Plugin.SynthesizeThinRailPoints.Value;
+            if (system == null || (!debug && !synth))
+            {
+                return;
+            }
+            MountDebugLog.Log("Surface scan found NO point");
 
             try
             {
@@ -170,12 +189,12 @@ namespace EasyMountingClient.Patches
                     }
                     return;
                 }
-                if (!debug && !StateGuardsPass(__instance))
+                if (!debug && !StateGuardsPass(system))
                 {
                     return;
                 }
 
-                var r = ScanEmulation.Run(__instance);
+                var r = ScanEmulation.Run(system);
                 if (r == null)
                 {
                     if (debug)
@@ -186,11 +205,11 @@ namespace EasyMountingClient.Patches
                 }
                 if (debug)
                 {
-                    LogDump(__instance, r);
+                    LogDump(system, r);
                 }
                 if (synth)
                 {
-                    TrySynthesize(__instance, r);
+                    TrySynthesize(system, r);
                 }
             }
             catch (Exception ex)

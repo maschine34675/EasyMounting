@@ -5,7 +5,7 @@ railings, etc.) far less picky about the surface. Two parts, shipped together:
 
 - **Server mod** (`SPT_Runtime/user/mods/EasyMounting`) - relaxes the surface-detection tolerances stored in
   `globals.json` via simple presets. Handles the vast majority of cases on its own.
-- **Client plugin** (`BepInEx/plugins/maschine-EasyMounting.Client.dll`) - patches the handful of
+- **Client plugin** (`BepInEx/plugins/maschine-EasyMounting/`) - patches the handful of
   mounting checks hardcoded in the game client that no server config can reach, up to and
   including some deliberately "cursed" bypasses.
 
@@ -246,31 +246,44 @@ Both halves work in co-op, with a clean split of responsibility:
 
 ## Installation
 
-- Server mod: copy the `EasyMounting` folder into `SPT_Runtime/user/mods/`.
-- Client plugin: copy `maschine-EasyMounting.Client.dll` into `BepInEx/plugins/`.
+Extract `maschine-EasyMounting.zip` into your SPT folder. It puts both halves in place:
+
+- Server mod: `SPT_Runtime/user/mods/EasyMounting/`
+- Client plugin: `BepInEx/plugins/maschine-EasyMounting/`
+
+Updating this way replaces the server `Config/config.json`, so keep a copy if you changed it.
+
+## Building
+
+Needs the .NET 10 SDK and an SPT 5.0 install that has been started once, because the client plugin builds
+against the interop assemblies BepInEx generates on first start.
+
+```
+dotnet build EasyMounting.csproj -c Release
+```
+
+This builds both halves and packs `maschine-EasyMounting.zip` next to the project file. Add
+`-p:TarkovDir="D:\Some\SPT"` to use another install, and `-p:DeployToGame=true` to also copy the mod
+into it. An installed `config.json` is kept when deploying.
 
 ## Limitations / fragility
 
 - The server mod only covers what's stored in `globals.json`; it is schema-stable and survives
   game client updates.
-- The client plugin patches BSG's compiled game code directly. Since SPT 4.1 the relevant classes
-  carry real names (`MountingPointDetectionSystem`, `WeaponMountingComponent`,
-  `IdleWeaponMountingState`, `MovementContext`), which is a big improvement over the 4.0 line:
-  back then they were auto-generated `GClassNNNN` identifiers that could silently renumber onto a
-  *different* class after an update. That failure mode is gone - but the patches still bind some
-  methods by name string (e.g. `CheckIfTargetPosReachable`, `TryApproachTargetPosition`,
-  `OnNothingFound`), read private fields, and rewrite one specific float constant via transpiler.
-  A rename or refactor on BSG's side makes those fail loudly rather than silently: the affected
-  patch logs a registration error and the startup line reports fewer than the expected patch count
-  (`active, N/M patches applied`). After a game update, check that line before assuming the mod
-  works; the mod targets the SPT 4.1 client.
+- The client plugin patches BSG's native game code directly, and the SPT 5.0 client runs on IL2CPP. The
+  reach-tolerance setting replaces a constant compiled into two methods, so the plugin carries its own
+  copy of the approach's last step. If BSG changes that step, the copy has to follow. A renamed or removed
+  method fails loudly: the affected patch logs a registration error and the startup line reports fewer than
+  the expected patch count (`active, N/M patches applied`). A method the compiler starts to inline fails
+  quietly, except for a BepInEx warning that names it. After a game update, rebuild the plugin and check
+  both before assuming the mod works; this version targets the SPT 5.0 client.
 - The "Cursed" settings are named that on purpose: they intentionally disable real anti-clipping
   and reachability checks. Expect visible clipping into geometry as the traded-off cost, not a
   bug to report.
 
 ## Requirements
 
-SPT ~4.1.0 (the 4.0 line is frozen at 1.2.0)
+SPT ~5.0.0 (use 2.0.1 on SPT 4.1 and 1.2.0 on SPT 4.0)
 
 ## License
 

@@ -4,7 +4,7 @@ using EFT;
 using EFT.Animations;
 using EFT.WeaponMounting;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace EasyMountingClient.Patches
@@ -12,6 +12,11 @@ namespace EasyMountingClient.Patches
     internal class WidenMountLayerMaskPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod()
+        {
+            return ComponentConstructor();
+        }
+
+        internal static MethodBase ComponentConstructor()
         {
             return AccessTools.Constructor(typeof(WeaponMountingComponent), new[]
             {

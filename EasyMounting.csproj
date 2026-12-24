@@ -1,39 +1,77 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!--
+    EasyMounting for SPT 5.0: this is the server mod. It also builds the client plugin in EasyMountingClient and packs both.
+
+    dotnet build EasyMounting.csproj -c Release                        packs maschine-EasyMounting.zip next to this file
+    dotnet build EasyMounting.csproj -c Release -p:DeployToGame=true   also copies both halves into the SPT install
+    -p:TarkovDir="D:\Some\SPT"                                         uses another install
+  -->
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>EasyMounting</RootNamespace>
     <AssemblyName>maschine-EasyMounting</AssemblyName>
+    <Authors>maschine</Authors>
     <Company>https://github.com/maschine34675/EasyMounting</Company>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <OutputType>Library</OutputType>
-    <Version>2.0.1</Version>
-    <OutputPath>bin\$(Configuration)\$(AssemblyName)\</OutputPath>
+    <Version>3.0.0</Version>
+    <DebugType>embedded</DebugType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <TarkovDir Condition="'$(TarkovDir)' == ''">$(MSBuildProjectDirectory)\..\..\SPT 5</TarkovDir>
+    <DeployToGame Condition="'$(DeployToGame)' == ''">false</DeployToGame>
+  </PropertyGroup>
+
   <ItemGroup>
-    <PackageReference Include="SPTarkov.Common" Version="4.1.0" />
-    <PackageReference Include="SPTarkov.DI" Version="4.1.0" />
-    <PackageReference Include="SPTarkov.Reflection" Version="4.1.0" />
-    <PackageReference Include="SPTarkov.Server.Core" Version="4.1.0" />
+    <PackageReference Include="SPTushonka.Common" Version="5.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.DI" Version="5.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Reflection" Version="5.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Remove="EasyMountingClient/**" />
-    <Content Remove="EasyMountingClient/**" />
     <None Remove="EasyMountingClient/**" />
+    <EmbeddedResource Remove="EasyMountingClient/**" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="Config\config.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
+    <!-- Not referenced, only built first so that its DLL can go into the zip. -->
+    <ProjectReference Include="EasyMountingClient\EasyMountingClient.csproj" ReferenceOutputAssembly="false" OutputItemType="ClientAssembly" />
   </ItemGroup>
 
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-    <Exec Command="xcopy &quot;$(TargetDir)*.*&quot; &quot;$(ProjectDir)..\..\SPT_Runtime\user\mods\$(ProjectName)\&quot; /E /Y" />
+  <!-- Every build packs maschine-EasyMounting.zip next to this file. It extracts into the SPT folder. -->
+  <Target Name="PackageZip" AfterTargets="Build">
+    <PropertyGroup>
+      <PluginDir>BepInEx\plugins\$(AssemblyName)</PluginDir>
+      <ServerModDir>SPT_Runtime\user\mods\EasyMounting</ServerModDir>
+      <ZipStagingDir>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)zip-staging\</ZipStagingDir>
+      <ZipOutputFile>$(MSBuildProjectDirectory)\$(AssemblyName).zip</ZipOutputFile>
+    </PropertyGroup>
+    <RemoveDir Directories="$(ZipStagingDir)" />
+    <Copy SourceFiles="@(ClientAssembly);$(MSBuildProjectDirectory)\LICENSE" DestinationFolder="$(ZipStagingDir)$(PluginDir)" />
+    <Copy SourceFiles="$(TargetPath);$(MSBuildProjectDirectory)\LICENSE" DestinationFolder="$(ZipStagingDir)$(ServerModDir)" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\Config\config.json" DestinationFolder="$(ZipStagingDir)$(ServerModDir)\Config" />
+    <ZipDirectory SourceDirectory="$(ZipStagingDir)" DestinationFile="$(ZipOutputFile)" Overwrite="true" />
+    <RemoveDir Directories="$(ZipStagingDir)" />
+    <Message Importance="high" Text="Packaged $(ZipOutputFile)" />
+  </Target>
+
+  <!-- An installed config.json is the user's and stays as it is. -->
+  <Target Name="DeployToGame" AfterTargets="PackageZip" Condition="'$(DeployToGame)' == 'true'">
+    <Copy SourceFiles="@(ClientAssembly);$(MSBuildProjectDirectory)\LICENSE" DestinationFolder="$(TarkovDir)\$(PluginDir)" />
+    <Copy SourceFiles="$(TargetPath);$(MSBuildProjectDirectory)\LICENSE" DestinationFolder="$(TarkovDir)\$(ServerModDir)" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\Config\config.json" DestinationFolder="$(TarkovDir)\$(ServerModDir)\Config" Condition="!Exists('$(TarkovDir)\$(ServerModDir)\Config\config.json')" />
+    <Message Importance="high" Text="Deployed to $(TarkovDir)" />
   </Target>
 
 </Project>
