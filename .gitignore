@@ -5,3 +5,6 @@ LogOutput.log
 log.txt
 dist/
 artifacts/
+
+# Zip packed by the build
+/maschine-EasyMounting.zip

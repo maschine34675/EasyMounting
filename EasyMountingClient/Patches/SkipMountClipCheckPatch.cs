@@ -1,6 +1,6 @@
 using System.Reflection;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using EFT.WeaponMounting;
 
 namespace EasyMountingClient.Patches
@@ -9,7 +9,7 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(WeaponMountingComponent), "CheckIfTargetPosReachable");
+            return AccessTools.Method(typeof(WeaponMountingComponent), nameof(WeaponMountingComponent.CheckIfTargetPosReachable));
         }
 
         [PatchPrefix]

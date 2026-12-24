@@ -1,24 +1,23 @@
-using System.Collections;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
-using TMPro;
+using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Configuration;
 using EasyMountingClient.Patches;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.UI;
 
 namespace EasyMountingClient
 {
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
-    public class Plugin : BaseUnityPlugin
+    [BepInDependency("com.sptushonka.core")]
+    public class Plugin : BasePlugin
     {
         public const string PluginGuid = "com.maschine.EasyMounting";
         public const string PluginName = "maschine-EasyMounting";
-        public const string PluginVersion = "2.0.1";
+        public const string PluginVersion = "3.0.0";
 
-        public static ManualLogSource Log;
+        public static new ManualLogSource Log;
         internal static ConfigFile BoundConfig;
         public static ConfigEntry<bool> Enabled;
         public static ConfigEntry<bool> IncludeLowPolyCollider;
@@ -35,11 +34,10 @@ namespace EasyMountingClient
 
         private int _patchesApplied;
         private int _patchesTotal;
-        private Coroutine _captureRoutine;
 
-        private void Awake()
+        public override void Load()
         {
-            Log = Logger;
+            Log = base.Log;
             BoundConfig = Config;
             Enabled = Config.Bind("General", "Enabled", true, Tagged(
                 "Detect Thin Railings (Master Switch)", 100,
@@ -124,9 +122,8 @@ namespace EasyMountingClient
             EnablePatch(new ReachToleranceApproachPatch(), "the reach-tolerance override and safe snap are NOT active");
             EnablePatch(new StandingScanMarkerPatch(), "thin-rail synthesis may misfire after prone scans");
             EnablePatch(new ProneScanMarkerPatch(), "thin-rail synthesis may misfire after prone scans");
-            EnablePatch(new ThinRailSynthesisPatch(), "thin-rail mount synthesis is NOT active");
+            EnablePatch(new ThinRailSynthesisPatch(), "thin-rail mount synthesis is NOT active and mount debug logging is incomplete");
             EnablePatch(new DebugPointFoundPatch(), "mount debug logging is incomplete");
-            EnablePatch(new DebugNoPointFoundPatch(), "mount debug logging is incomplete");
             EnablePatch(new DebugValidatePointPatch(), "mount debug logging is incomplete");
             EnablePatch(new DebugEnterMountPatch(), "mount debug logging is incomplete");
             EnablePatch(new DebugStartExitMountPatch(), "mount debug logging is incomplete");
@@ -141,6 +138,8 @@ namespace EasyMountingClient
             {
                 Log.LogWarning($"{PluginName} v{PluginVersion} active with FAILURES: only {_patchesApplied}/{_patchesTotal} patches applied - see errors above.");
             }
+
+            AddComponent<SupportHotkey>();
         }
 
         private static ConfigDescription Tagged(string displayName, int order, string description)
@@ -157,85 +156,6 @@ namespace EasyMountingClient
                 new ConfigurationManagerAttributes { DispName = displayName, Order = order });
         }
 
-        private void Update()
-        {
-            if (GenerateSupportPackage == null)
-            {
-                return;
-            }
-            if (IsTypingIntoInputField())
-            {
-                return;
-            }
-
-            var shortcut = GenerateSupportPackage.Value;
-            if (shortcut.MainKey == KeyCode.None || !Input.GetKeyDown(shortcut.MainKey))
-            {
-                return;
-            }
-            foreach (var modifier in shortcut.Modifiers)
-            {
-                if (!Input.GetKey(modifier))
-                {
-                    return;
-                }
-            }
-
-            OnSupportHotkeyPressed();
-        }
-        private static bool IsTypingIntoInputField()
-        {
-            var eventSystem = EventSystem.current;
-            var selected = eventSystem != null ? eventSystem.currentSelectedGameObject : null;
-            if (selected == null)
-            {
-                return false;
-            }
-            var tmpField = selected.GetComponentInChildren<TMP_InputField>();
-            if (tmpField != null && tmpField.isFocused)
-            {
-                return true;
-            }
-
-            var legacyField = selected.GetComponentInChildren<InputField>();
-            return legacyField != null && legacyField.isFocused;
-        }
-
-        private void OnSupportHotkeyPressed()
-        {
-            if (_captureRoutine != null)
-            {
-                StopCoroutine(_captureRoutine);
-                _captureRoutine = null;
-                FinishArmedCapture();
-                return;
-            }
-
-            if (DebugMountLogging.Value)
-            {
-                SupportPackage.Generate();
-                return;
-            }
-
-            DebugMountLogging.Value = true;
-            Log.LogInfo(
-                $"[EasyMounting] Debug logging armed for the support package - try to reproduce the mount issue " +
-                $"now. Capturing automatically in {CaptureWindowSeconds.Value:F0}s, or press " +
-                $"{GenerateSupportPackage.Value} again to capture immediately.");
-            _captureRoutine = StartCoroutine(CaptureAfterDelay());
-        }
-
-        private IEnumerator CaptureAfterDelay()
-        {
-            yield return new WaitForSeconds(CaptureWindowSeconds.Value);
-            _captureRoutine = null;
-            FinishArmedCapture();
-        }
-        private void FinishArmedCapture()
-        {
-            SupportPackage.Generate();
-            DebugMountLogging.Value = false;
-        }
         private void EnablePatch(ModulePatch patch, string onFailure)
         {
             _patchesTotal++;

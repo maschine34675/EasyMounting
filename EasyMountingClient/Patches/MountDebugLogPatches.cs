@@ -1,10 +1,10 @@
 using System;
-using System.Diagnostics;
+using System.Linq;
 using System.Reflection;
 using EFT;
 using EFT.WeaponMounting;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using EFT.WeaponMountingStates;
 
@@ -22,29 +22,24 @@ namespace EasyMountingClient.Patches
             }
         }
 
+        // A .NET stack trace ends at the patch. Unity's covers the game's own frames.
         public static string Callers()
         {
-            var frames = new StackTrace(2, false).GetFrames();
-            if (frames == null)
+            try
             {
-                return "?";
+                var names = StackTraceUtility.ExtractStackTrace()
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Where(line => !line.StartsWith("UnityEngine.StackTraceUtility", StringComparison.Ordinal))
+                    .Take(4)
+                    .ToList();
+                return names.Count > 0 ? string.Join(" <- ", names) : "?";
             }
-            var names = new System.Collections.Generic.List<string>();
-            foreach (var frame in frames)
+            catch (Exception ex)
             {
-                if (names.Count >= 4)
-                {
-                    break;
-                }
-                var m = frame.GetMethod();
-                if (m == null)
-                {
-                    continue;
-                }
-                names.Add((m.DeclaringType != null ? m.DeclaringType.Name + "." : "") + m.Name);
+                return "? (" + ex.Message + ")";
             }
-            return string.Join(" <- ", names);
         }
+
         public static bool IsLocal(MovementContext ctx)
         {
             return LocalPlayerCheck.IsLocal(ctx);
@@ -56,35 +51,22 @@ namespace EasyMountingClient.Patches
         }
     }
 
+    // OnHorizontalMountingPointFound shares its native body with the vertical one. Both report to this method.
     internal class DebugPointFoundPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(MountingPointDetectionSystem), "OnHorizontalMountingPointFound");
+            return AccessTools.Method(typeof(WeaponMountingComponent), nameof(WeaponMountingComponent.OnFoundPoint));
         }
 
-        [PatchPostfix]
-        static void Postfix(MountPointData pointData)
+        [PatchPrefix]
+        static void Prefix(MountPointData mountPointData)
         {
             if (!MountDebugLog.Enabled)
             {
                 return;
             }
-            MountDebugLog.Log($"Surface scan FOUND point {MountDebugLog.V(pointData.MountPoint)} side={pointData.MountSideDirection} dir={MountDebugLog.V(pointData.MountDirection)}");
-        }
-    }
-
-    internal class DebugNoPointFoundPatch : ModulePatch
-    {
-        protected override MethodBase GetTargetMethod()
-        {
-            return AccessTools.Method(typeof(MountingPointDetectionSystem), "OnNothingFound");
-        }
-
-        [PatchPostfix]
-        static void Postfix()
-        {
-            MountDebugLog.Log("Surface scan found NO point");
+            MountDebugLog.Log($"Surface scan FOUND point {MountDebugLog.V(mountPointData.MountPoint)} side={mountPointData.MountSideDirection} dir={MountDebugLog.V(mountPointData.MountDirection)}");
         }
     }
 
@@ -92,7 +74,7 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(WeaponMountingComponent), "TrySetPlayerMountingPointData");
+            return AccessTools.Method(typeof(WeaponMountingComponent), nameof(WeaponMountingComponent.TrySetPlayerMountingPointData));
         }
 
         [PatchPostfix]

@@ -6,8 +6,8 @@ using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Text;
-using BepInEx.Bootstrap;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using Comfort.Common;
 using UnityEngine;
 using BepInExPaths = BepInEx.Paths;
@@ -127,7 +127,7 @@ namespace EasyMountingClient
 
                     stream.Seek(-22, SeekOrigin.End);
                     var eocd = new byte[4];
-                    stream.Read(eocd, 0, 4);
+                    stream.ReadExactly(eocd, 0, 4);
                     bool isEocdSignature = eocd[0] == 0x50 && eocd[1] == 0x4B && eocd[2] == 0x05 && eocd[3] == 0x06;
                     if (!isEocdSignature)
                     {
@@ -307,7 +307,7 @@ namespace EasyMountingClient
             sb.AppendLine("== Loaded BepInEx plugins ==");
             try
             {
-                foreach (var pluginInfo in Chainloader.PluginInfos.OrderBy(p => p.Key, StringComparer.Ordinal))
+                foreach (var pluginInfo in IL2CPPChainloader.Instance.Plugins.OrderBy(p => p.Key, StringComparer.Ordinal))
                 {
                     sb.AppendLine($"{pluginInfo.Key} = {pluginInfo.Value.Metadata.Version}");
                 }
@@ -335,8 +335,14 @@ namespace EasyMountingClient
                 sb.AppendLine("(null)");
                 return;
             }
-            foreach (var property in settings.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            // DeclaredOnly leaves out what every interop wrapper inherits. Fields are properties there too, so the
+            // backing fields would list each value twice.
+            foreach (var property in settings.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             {
+                if (property.Name.EndsWith("_k__BackingField", StringComparison.Ordinal))
+                {
+                    continue;
+                }
                 object value;
                 try
                 {

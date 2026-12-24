@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [3.0.0]
+
+### Forge version notes
+- Updated for SPT 5.0. This version requires SPT ~5.0.0; stay on 2.0.1 for SPT 4.1.
+- The download is one zip that extracts into the SPT folder. The client plugin now has its own folder, `BepInEx/plugins/maschine-EasyMounting/`.
+- Settings, presets and defaults are unchanged.
+
+### Changed
+- Client plugin ported to IL2CPP, BepInEx 6 and net10.0; server mod ported to the SPTushonka 5.0.0 packages.
+- The reach-tolerance transpilers are now prefixes, because IL2CPP has no IL to rewrite. They only take over the approach's last step, and a mounted frame that vanilla would abort but the configured tolerance allows.
+- Thin-rail synthesis and the "found NO point" trace subscribe to `OnNoPointFound` instead of patching `OnNothingFound`, which the 5.0 compiler inlines into every caller. The two patches are now one, so the startup line counts 15 patches instead of 16.
+- The "FOUND point" trace hooks `WeaponMountingComponent.OnFoundPoint`. It now also covers wall-lean and synthesized points, and is logged before the validation result instead of after it.
+- Exit traces take their call chain from Unity's stack trace, since a .NET one ends at the patch.
+- The support hotkey runs on its own component, because BepInEx 6 plugins are no longer MonoBehaviours.
+- Building `EasyMounting.csproj` builds both halves and packs `maschine-EasyMounting.zip`. Copying into the SPT install is opt-in with `-p:DeployToGame=true`.
+
 ## [2.0.1]
 
 ### Forge version notes
