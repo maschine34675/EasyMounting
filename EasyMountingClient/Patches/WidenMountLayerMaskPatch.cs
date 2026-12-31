@@ -4,8 +4,8 @@ using EFT;
 using EFT.Animations;
 using EFT.WeaponMounting;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 using UnityEngine;
+using SPTushonka.Reflection.Patching;
 
 namespace EasyMountingClient.Patches
 {

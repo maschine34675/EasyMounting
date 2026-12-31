@@ -9,6 +9,9 @@ railings, etc.) far less picky about the surface. Two parts, shipped together:
   mounting checks hardcoded in the game client that no server config can reach, up to and
   including some deliberately "cursed" bypasses.
 
+Version 3.0.0 is for SPT 5.0 and does not run on older versions. For SPT 4.1 use version 2.0.1;
+presets, settings and both config files are the same as in 2.0.1.
+
 Neither strictly requires the other, but they're designed to be used together - some spots only 
 become mountable with both installed.
 
@@ -33,7 +36,7 @@ Switch behavior via `Config/config.json` - no rebuild required.
 
 | Preset | Behavior |
 |---|---|
-| `Vanilla` | Matches stock game values - picking this effectively disables the mod. |
+| `Vanilla` | Matches stock game values, so the server mod changes nothing in practice. The client plugin stays active. |
 | `Relaxed` | Noticeably more forgiving - tilted ledges/rubble/uneven cover become usable. |
 | `Loose` | Mounts on most terrain/clutter, only steep slopes still get rejected. |
 | `AnySurface` | Maximum leniency - mount on almost anything, including thin/rounded railings. |
@@ -133,9 +136,10 @@ plugin patches exactly those.
 
 ## Configuration
 
-All options live in `BepInEx/config/com.maschine.EasyMounting.cfg` after the first launch, or can
-be edited live via the in-game F12 configuration manager, where they appear under friendly names
-(the table below lists the underlying config keys).
+All options live in `BepInEx/config/com.maschine.EasyMounting.cfg` after the first launch and can
+be edited in the in-game F12 configuration manager, where they appear under friendly names
+(the table below lists the underlying config keys). `Enabled`, `IncludeLowPolyCollider` and
+`IncludeDoorCollider` take effect from the next raid.
 
 ### General
 
@@ -154,9 +158,9 @@ together" below.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `SkipClipCheck` | `true` | Skips the "does my body fit here" clearance check for standing/crouched ledge mounts (a `BoxCast` along the path to the required stand position). Lets you mount at spots that are geometrically valid but too tight for vanilla (e.g. close to a wall behind you) - at the cost of possibly visible clipping into geometry. Only applies to standing/crouched mounts; bipod-on-ground never runs this check. |
+| `SkipClipCheck` | `true` | Skips the "does my body fit here" clearance check for standing/crouched ledge mounts (a `BoxCast` along the path to the required stand position). Lets you mount at spots that are geometrically valid but too tight for vanilla (e.g. close to a wall behind you) - at the cost of possibly visible clipping into geometry. Only applies to standing/crouched mounts; bipod-on-ground never runs this check. In testing on SPT 5.0 no spot was found where turning this off made a mount fail, so its effect there is not confirmed. |
 | `ReachToleranceMeters` | `0.30` (range 0.09-1.0) | How far you may end up from the computed stand position before the mount aborts. Vanilla is ~0.09m. Raise this when a mount visibly starts pulling you in and then pops back out - a sign a collider is blocking the last few centimeters. The pose may anchor slightly off the surface in exchange. The final alignment snap is collision-checked, so raising this cannot teleport you through geometry. Applies live. |
-| `SynthesizeThinRailPoints` | `true` | When the vanilla scan finds nothing at all, re-runs it and synthesizes a mount point for paper-thin colliders. Some railings ("metalthin") have collision as a zero-thickness vertical sheet: forward rays hit the front face fine, but the downward probes that normally locate a top *surface* have nothing to land on - there is no surface, just an edge. Vanilla can never mount there, period. This anchors the weapon on that front-face top edge instead. Weapon placement on such rails may look slightly off. |
+| `SynthesizeThinRailPoints` | `true` | When the vanilla scan finds nothing at all, re-runs it and synthesizes a mount point for paper-thin colliders. Some railings ("metalthin") have collision as a zero-thickness vertical sheet: forward rays hit the front face fine, but the downward probes that normally locate a top *surface* have nothing to land on - there is no surface, just an edge. Vanilla can never mount there, period. This anchors the weapon on that front-face top edge instead. A face that reaches above the scanned height, such as a plain wall, has no edge and is skipped. Weapon placement on such rails may look slightly off. |
 | `SkipRotationOverlapCheck` | `true` | While mounted, horizontal aiming normally predicts whether the resulting body shift would overlap geometry and blocks the rotation if so. At spots you only reached via `SkipClipCheck`, that prediction reports overlap permanently, freezing horizontal aim completely (vertical aim is unaffected - it doesn't shift the body sideways). This skips the prediction while mounted, restoring horizontal aim; the body may visibly rotate through the clipped geometry. |
 
 ### Support
@@ -171,7 +175,7 @@ together" below.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `DebugMountLogging` | `false` | Traces every mount attempt to the BepInEx log: surface-scan result, validation result, computed stand position, and on every exit the remaining distance plus which code path triggered it. When the scan finds nothing, also dumps a full per-ray report of the coarse sweep and refine pass (which collider/layer each group of rays hit, where the edge was picked, why the refine pass rejected it). |
+| `DebugMountLogging` | `false` | Traces every mount attempt to the BepInEx log: surface-scan result, validation result, computed stand position, and on every exit the remaining distance. When the scan finds nothing, also dumps a full per-ray report of the coarse sweep and refine pass (which collider/layer each group of rays hit, where the edge was picked, why the refine pass rejected it). |
 
 ## How these fit together
 
@@ -181,7 +185,7 @@ mount attempt:
 1. **Point not found at all** -> `IncludeLowPolyCollider` (wrong raycast layer) or
    `SynthesizeThinRailPoints` (a real surface exists geometrically, but the collider is too thin
    for the refine pass to ever locate a top face).
-2. **Point found and validated, but mounting refuses to even start** -> `SkipClipCheck` (the
+2. **Point found, but validation rejects it and mounting does not start** -> `SkipClipCheck` (the
    clearance BoxCast found something in the way).
 3. **Mount starts, visibly pulls you in, then pops back out** -> `ReachToleranceMeters` (you got
    close but not within the vanilla ~9cm tolerance, likely the same nearby collider).
@@ -242,9 +246,13 @@ Both halves work in co-op, with a clean split of responsibility:
   Fika replays remote mounts through its own movement state, which none of these patches hook.
 - Two cosmetic caveats: `NormalizeSwappedMountAnchors` fixes affected weapons in your view only (see
   above), and a mount that only succeeded thanks to the `Cursed` options may look slightly different
-  on peers without the plugin.
+  to your teammates.
+
+For SPT 5.0 this split was checked against the code of Fika 3.0, but not yet in a co-op raid.
 
 ## Installation
+
+Extract the zip into your SPT folder. It puts both parts in place; by hand it is:
 
 - Server mod: copy the `EasyMounting` folder into `SPT_Runtime/user/mods/`.
 - Client plugin: copy `maschine-EasyMounting.Client.dll` into `BepInEx/plugins/`.
@@ -253,24 +261,22 @@ Both halves work in co-op, with a clean split of responsibility:
 
 - The server mod only covers what's stored in `globals.json`; it is schema-stable and survives
   game client updates.
-- The client plugin patches BSG's compiled game code directly. Since SPT 4.1 the relevant classes
-  carry real names (`MountingPointDetectionSystem`, `WeaponMountingComponent`,
-  `IdleWeaponMountingState`, `MovementContext`), which is a big improvement over the 4.0 line:
-  back then they were auto-generated `GClassNNNN` identifiers that could silently renumber onto a
-  *different* class after an update. That failure mode is gone - but the patches still bind some
-  methods by name string (e.g. `CheckIfTargetPosReachable`, `TryApproachTargetPosition`,
-  `OnNothingFound`), read private fields, and rewrite one specific float constant via transpiler.
-  A rename or refactor on BSG's side makes those fail loudly rather than silently: the affected
-  patch logs a registration error and the startup line reports fewer than the expected patch count
-  (`active, N/M patches applied`). After a game update, check that line before assuming the mod
-  works; the mod targets the SPT 4.1 client.
+- The client plugin patches BSG's compiled game code directly, and it knows details of that code:
+  class and method names, the order of the checks, which value a check compares. A renamed or
+  removed method fails loudly: the affected patch logs a registration error and the startup line
+  reports fewer than the expected patch count (`active, N/M patches applied`). After a game
+  update, check that line before assuming the mod works.
+- On SPT 5.0 the game is native code, and a method can also be copied into its callers. A patch on
+  such a method still registers, but never runs, and the startup line cannot show that. If an
+  option has no effect any more after a game update, turn on `DebugMountLogging` and look for the
+  lines of that step.
 - The "Cursed" settings are named that on purpose: they intentionally disable real anti-clipping
   and reachability checks. Expect visible clipping into geometry as the traded-off cost, not a
   bug to report.
 
 ## Requirements
 
-SPT ~4.1.0 (the 4.0 line is frozen at 1.2.0)
+SPT 5.0. For SPT 4.1 use version 2.0.1, for SPT 4.0 version 1.2.0.
 
 ## License
 

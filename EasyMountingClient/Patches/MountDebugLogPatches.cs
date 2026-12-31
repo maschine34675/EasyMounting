@@ -4,9 +4,9 @@ using System.Reflection;
 using EFT;
 using EFT.WeaponMounting;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 using UnityEngine;
 using EFT.WeaponMountingStates;
+using SPTushonka.Reflection.Patching;
 
 namespace EasyMountingClient.Patches
 {
@@ -20,30 +20,6 @@ namespace EasyMountingClient.Patches
             {
                 Plugin.Log.LogInfo("[MountDebug] " + message);
             }
-        }
-
-        public static string Callers()
-        {
-            var frames = new StackTrace(2, false).GetFrames();
-            if (frames == null)
-            {
-                return "?";
-            }
-            var names = new System.Collections.Generic.List<string>();
-            foreach (var frame in frames)
-            {
-                if (names.Count >= 4)
-                {
-                    break;
-                }
-                var m = frame.GetMethod();
-                if (m == null)
-                {
-                    continue;
-                }
-                names.Add((m.DeclaringType != null ? m.DeclaringType.Name + "." : "") + m.Name);
-            }
-            return string.Join(" <- ", names);
         }
         public static bool IsLocal(MovementContext ctx)
         {
@@ -60,31 +36,17 @@ namespace EasyMountingClient.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(MountingPointDetectionSystem), "OnHorizontalMountingPointFound");
+            return AccessTools.Method(typeof(WeaponMountingComponent), "OnFoundPoint");
         }
 
-        [PatchPostfix]
-        static void Postfix(MountPointData pointData)
+        [PatchPrefix]
+        static void Prefix(MountPointData mountPointData)
         {
             if (!MountDebugLog.Enabled)
             {
                 return;
             }
-            MountDebugLog.Log($"Surface scan FOUND point {MountDebugLog.V(pointData.MountPoint)} side={pointData.MountSideDirection} dir={MountDebugLog.V(pointData.MountDirection)}");
-        }
-    }
-
-    internal class DebugNoPointFoundPatch : ModulePatch
-    {
-        protected override MethodBase GetTargetMethod()
-        {
-            return AccessTools.Method(typeof(MountingPointDetectionSystem), "OnNothingFound");
-        }
-
-        [PatchPostfix]
-        static void Postfix()
-        {
-            MountDebugLog.Log("Surface scan found NO point");
+            MountDebugLog.Log($"Surface scan FOUND point {MountDebugLog.V(mountPointData.MountPoint)} side={mountPointData.MountSideDirection} dir={MountDebugLog.V(mountPointData.MountDirection)}");
         }
     }
 
@@ -161,7 +123,8 @@ namespace EasyMountingClient.Patches
             MountDebugLog.Log(
                 $"{what}: playerPos={MountDebugLog.V(ctx.TransformPosition)} targetPos={MountDebugLog.V(data.PlayerTargetPos)} " +
                 $"distanceToTarget={dist:F3}m transitionProgress={data.TransitionProgress:F2} " +
-                $"overlapDepth={ctx.OverlapDepth:F3} canWalk={ctx.CanWalk} caller: {MountDebugLog.Callers()}");
+                $"overlapDepth={ctx.OverlapDepth:F3} canWalk={ctx.CanWalk}"
+                );
         }
     }
 

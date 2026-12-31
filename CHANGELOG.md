@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [3.0.0]
+
+### Forge version notes
+- Version for SPT 5.0. It does not run on older SPT versions; for SPT 4.1 use 2.0.1.
+- Presets, settings and both config files are unchanged.
+- Fixed: "Mount On Paper-Thin Railings" could also mount the weapon on a plain wall. It now needs a real top edge.
+- Not tested on SPT 5.0 yet: co-op raids with Fika.
+
+### Changed
+- Ported to SPT 5.0 (EFT on IL2CPP). The SPT 4.1 build was removed.
+- Reach tolerance: SPT 5.0 has no IL to rewrite, so the two transpilers are replaced there by patches that put the stand position on the player for the length of one check and restore it right after. Range, collision-checked final snap and live config are the same.
+- Thin-rail synthesis: the 5.0 compiler copied `OnNothingFound` into its callers, so a patch on it would never run. On 5.0 the mod adds its own handler to the scan's "no point found" delegate instead.
+- `DebugMountLogging` logs found points from `WeaponMountingComponent.OnFoundPoint`, so wall-lean points show up as well, and always before the validation result of the same point.
+- The capture window of the support hotkey is a timestamp checked in `Update` instead of a coroutine.
+- On SPT 5.0 the exit traces no longer name the calling method, because it is native code there. The support summary reads the game version from the exe.
+
+### Fixed
+- Thin-rail synthesis no longer accepts the topmost scan row as an edge. A wall that reaches above the scanned height was meant to be sorted out by the clearance ray, but that ray starts exactly on the wall's surface and can pass through it, as it did on SPT 5.0.
+
 ## [2.0.1]
 
 ### Forge version notes

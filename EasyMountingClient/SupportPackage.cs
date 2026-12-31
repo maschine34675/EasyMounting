@@ -6,13 +6,13 @@ using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Text;
-using BepInEx.Bootstrap;
 using BepInEx.Logging;
 using Comfort.Common;
 using UnityEngine;
 using BepInExPaths = BepInEx.Paths;
 using CompressionLevel = System.IO.Compression.CompressionLevel;
 using EFT;
+using BepInEx.Unity.IL2CPP;
 
 namespace EasyMountingClient
 {
@@ -127,8 +127,7 @@ namespace EasyMountingClient
 
                     stream.Seek(-22, SeekOrigin.End);
                     var eocd = new byte[4];
-                    stream.Read(eocd, 0, 4);
-                    bool isEocdSignature = eocd[0] == 0x50 && eocd[1] == 0x4B && eocd[2] == 0x05 && eocd[3] == 0x06;
+                    bool isEocdSignature = stream.Read(eocd, 0, 4) == 4 && eocd[0] == 0x50 && eocd[1] == 0x4B && eocd[2] == 0x05 && eocd[3] == 0x06;
                     if (!isEocdSignature)
                     {
                         Plugin.Log.LogWarning("Zip end-of-central-directory record not found where expected - skipping archive comment.");
@@ -245,13 +244,29 @@ namespace EasyMountingClient
             }
         }
 
+        private static string GameVersion()
+        {
+            try
+            {
+                string version = FileVersionInfo.GetVersionInfo(BepInExPaths.ExecutablePath).ProductVersion;
+                if (!string.IsNullOrEmpty(version))
+                {
+                    return version;
+                }
+            }
+            catch
+            {
+            }
+            return Application.version;
+        }
+
         private static string BuildSummary(List<string> notes)
         {
             var sb = new StringBuilder();
             sb.AppendLine("EasyMounting support summary");
             sb.AppendLine("Generated: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz"));
             sb.AppendLine($"Plugin: {Plugin.PluginName} v{Plugin.PluginVersion} (GUID {Plugin.PluginGuid})");
-            sb.AppendLine($"Game version: {Application.version} (Unity {Application.unityVersion})");
+            sb.AppendLine($"Game version: {GameVersion()} (Unity {Application.unityVersion})");
             sb.AppendLine();
 
             if (!Plugin.DebugMountLogging.Value)
@@ -307,7 +322,8 @@ namespace EasyMountingClient
             sb.AppendLine("== Loaded BepInEx plugins ==");
             try
             {
-                foreach (var pluginInfo in Chainloader.PluginInfos.OrderBy(p => p.Key, StringComparer.Ordinal))
+                var plugins = IL2CPPChainloader.Instance.Plugins;
+                foreach (var pluginInfo in plugins.OrderBy(p => p.Key, StringComparer.Ordinal))
                 {
                     sb.AppendLine($"{pluginInfo.Key} = {pluginInfo.Value.Metadata.Version}");
                 }
@@ -337,6 +353,11 @@ namespace EasyMountingClient
             }
             foreach (var property in settings.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
+                if (property.Name.EndsWith("k__BackingField", StringComparison.Ordinal) ||
+                    property.DeclaringType == typeof(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase))
+                {
+                    continue;
+                }
                 object value;
                 try
                 {

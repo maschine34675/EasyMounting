@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The SPT 5.0 build of the server mod: the sources two folders up, compiled against the 5.0 server packages
+       with the symbol SPT50 set. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>EasyMounting</RootNamespace>
+    <AssemblyName>maschine-EasyMounting</AssemblyName>
+    <Authors>maschine</Authors>
+    <Company>https://github.com/maschine34675/EasyMounting</Company>
+    <SharedSources>$(MSBuildThisFileDirectory)..\..\</SharedSources>
+    <!-- One place for the version: the literal in ModMetadata.cs, which the server reads. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(SharedSources)ModMetadata.cs')), 'Version Version .*?&quot;(\d+\.\d+\.\d+)&quot;').Groups[1].Value)</Version>
+    <DefineConstants>$(DefineConstants);SPT50</DefineConstants>
+    <Configurations>Debug;Release</Configurations>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Library</OutputType>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SPTushonka.Common" Version="5.0.0" />
+    <PackageReference Include="SPTushonka.DI" Version="5.0.0" />
+    <PackageReference Include="SPTushonka.Reflection" Version="5.0.0" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(SharedSources)*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="$(SharedSources)Config\*.cs" Link="Shared\Config\%(Filename)%(Extension)" />
+    <None Include="$(SharedSources)Config\config.json" Link="Config\config.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

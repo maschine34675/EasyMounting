@@ -3,8 +3,8 @@ using System.Reflection;
 using System.Text;
 using EFT.WeaponMounting;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 using UnityEngine;
+using SPTushonka.Reflection.Patching;
 
 namespace EasyMountingClient.Patches
 {
@@ -143,15 +143,9 @@ namespace EasyMountingClient.Patches
             StandingScanMarkerPatch.LastScanWasProne = true;
         }
     }
-    internal class ThinRailSynthesisPatch : ModulePatch
+    internal static class ThinRailSynthesis
     {
-        protected override MethodBase GetTargetMethod()
-        {
-            return AccessTools.Method(typeof(MountingPointDetectionSystem), "OnNothingFound");
-        }
-
-        [PatchPostfix]
-        static void Postfix(MountingPointDetectionSystem __instance)
+        internal static void OnNoPointFound(MountingPointDetectionSystem system)
         {
             bool debug = MountDebugLog.Enabled;
             bool synth = Plugin.SynthesizeThinRailPoints.Value;
@@ -170,12 +164,12 @@ namespace EasyMountingClient.Patches
                     }
                     return;
                 }
-                if (!debug && !StateGuardsPass(__instance))
+                if (!debug && !StateGuardsPass(system))
                 {
                     return;
                 }
 
-                var r = ScanEmulation.Run(__instance);
+                var r = ScanEmulation.Run(system);
                 if (r == null)
                 {
                     if (debug)
@@ -186,11 +180,11 @@ namespace EasyMountingClient.Patches
                 }
                 if (debug)
                 {
-                    LogDump(__instance, r);
+                    LogDump(system, r);
                 }
                 if (synth)
                 {
-                    TrySynthesize(__instance, r);
+                    TrySynthesize(system, r);
                 }
             }
             catch (Exception ex)
@@ -226,13 +220,17 @@ namespace EasyMountingClient.Patches
                 point = r.BestTop + Vector3.up * s.PointHorizontalMountOffset;
                 source = "re-scanned top surface";
             }
-            else if (r.EdgeTopExposed)
+            else if (r.EdgeTopExposed && r.EdgeIdx > 0)
             {
                 point = r.EdgeHit.point + Vector3.up * (r.StepSize + s.PointHorizontalMountOffset);
                 source = "thin-rail front edge";
             }
             else
             {
+                if (r.EdgeTopExposed)
+                {
+                    MountDebugLog.Log("Synthesis: the front face reaches the top of the scanned column, so there is no edge to rest on - skipping");
+                }
                 return;
             }
 

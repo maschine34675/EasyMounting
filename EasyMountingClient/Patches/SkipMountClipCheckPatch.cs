@@ -1,7 +1,7 @@
 using System.Reflection;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 using EFT.WeaponMounting;
+using SPTushonka.Reflection.Patching;
 
 namespace EasyMountingClient.Patches
 {

@@ -1,0 +1,88 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The SPT 5.0 build of the client plugin (EFT 1.3.5 on IL2CPP, BepInXDX 6, .NET 10). It compiles the
+       sources in EasyMountingClient two folders up and those in this folder, with the symbol SPT50 set.
+       Building this project builds the server mod too; a Release build then packs both into one zip. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>maschine-EasyMounting.Client</AssemblyName>
+    <RootNamespace>EasyMountingClient</RootNamespace>
+    <Authors>maschine</Authors>
+    <Company>https://github.com/maschine34675/EasyMounting</Company>
+    <Copyright></Copyright>
+    <SharedSources>$(MSBuildThisFileDirectory)..\..\EasyMountingClient\</SharedSources>
+    <!-- One place for the version: the literal in Plugin.cs, which BepInPlugin needs anyway. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(SharedSources)Plugin.cs')), 'PluginVersion = &quot;(\d+\.\d+\.\d+)&quot;').Groups[1].Value)</Version>
+    <AssemblyVersion>$(Version)</AssemblyVersion>
+    <FileVersion>$(Version)</FileVersion>
+    <DefineConstants>$(DefineConstants);SPT50</DefineConstants>
+    <Configurations>Debug;Release</Configurations>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- The SPT 5.0 install is a sibling of the SPT install this working copy sits in. Only the deploy step uses it.
+         Overridable with -p:SPT50Path=... -->
+    <SPT50Path Condition="'$(SPT50Path)' == ''">$(MSBuildThisFileDirectory)..\..\..\..\..\SPT50</SPT50Path>
+  </PropertyGroup>
+
+  <!-- GameLibs brings the Unity reference assemblies and SPT's IL2CPP analyzers with it. -->
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.94" IncludeAssets="compile" PrivateAssets="all" />
+    <PackageReference Include="EscapeFromTushonka.GameLibs" Version="1.3.5.1-48982.8" PrivateAssets="all" />
+    <PackageReference Include="SPTushonka.Modules" Version="5.0.0" IncludeAssets="compile" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Build order only: the plugin does not use the server mod. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Server\EasyMounting50.Server.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(SharedSources)*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="$(SharedSources)Patches\*.cs" Link="Shared\Patches\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <ServerOutput>$(MSBuildThisFileDirectory)..\Server\bin\$(Configuration)\</ServerOutput>
+  </PropertyGroup>
+
+  <!-- The release zip extracts over the SPT folder and is named for its SPT version: the DLLs have the same names as in the releases for older versions. -->
+  <Target Name="CreateReleaseZip50" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <PackageRoot>$(MSBuildThisFileDirectory)obj\package\</PackageRoot>
+      <PackagePluginDir>$(PackageRoot)BepInEx\plugins\</PackagePluginDir>
+      <PackageModDir>$(PackageRoot)SPT_Runtime\user\mods\EasyMounting\</PackageModDir>
+      <ArtifactsDir>$(MSBuildThisFileDirectory)..\..\artifacts\</ArtifactsDir>
+      <ReleaseZipPath>$(ArtifactsDir)maschine-EasyMounting-$(Version)-SPT5.0.zip</ReleaseZipPath>
+    </PropertyGroup>
+    <RemoveDir Directories="$(PackageRoot)" />
+    <MakeDir Directories="$(PackagePluginDir);$(PackageModDir)Config;$(ArtifactsDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PackagePluginDir)" />
+    <Copy SourceFiles="$(ServerOutput)maschine-EasyMounting.dll" DestinationFolder="$(PackageModDir)" />
+    <Copy SourceFiles="$(ServerOutput)Config\config.json" DestinationFolder="$(PackageModDir)Config" />
+    <Delete Files="$(ReleaseZipPath)" />
+    <ZipDirectory SourceDirectory="$(PackageRoot)" DestinationFile="$(ReleaseZipPath)" />
+    <Message Importance="high" Text="Release package created: $(ReleaseZipPath)" />
+  </Target>
+
+  <!-- Off unless asked for: -p:Deploy50=true copies both parts into the 5.0 install. An existing server config stays. -->
+  <Target Name="Deploy50" AfterTargets="Build" Condition="'$(Deploy50)' == 'true'">
+    <Error Condition="!Exists('$(SPT50Path)\BepInEx\core')"
+           Text="SPT50Path '$(SPT50Path)' is not an SPT 5.0 install (no BepInEx\core). Set -p:SPT50Path=&lt;your SPT 5.0 folder&gt;." />
+    <PropertyGroup>
+      <ModDir50>$(SPT50Path)\SPT_Runtime\user\mods\EasyMounting\</ModDir50>
+    </PropertyGroup>
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(SPT50Path)\BepInEx\plugins" />
+    <Copy SourceFiles="$(ServerOutput)maschine-EasyMounting.dll" DestinationFolder="$(ModDir50)" />
+    <Copy SourceFiles="$(ServerOutput)Config\config.json" DestinationFolder="$(ModDir50)Config" Condition="!Exists('$(ModDir50)Config\config.json')" />
+    <Message Importance="high" Text="deployed to $(SPT50Path)" />
+  </Target>
+
+</Project>

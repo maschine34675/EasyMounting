@@ -1,13 +1,9 @@
 using EFT;
-using HarmonyLib;
 
 namespace EasyMountingClient.Patches
 {
     internal static class LocalPlayerCheck
     {
-        private static readonly AccessTools.FieldRef<MovementContext, Player> PlayerOf =
-            AccessTools.FieldRefAccess<MovementContext, Player>("_player");
-
         public static bool IsLocal(MovementContext context)
         {
             if (context == null)
@@ -15,7 +11,7 @@ namespace EasyMountingClient.Patches
                 return false;
             }
 
-            var player = PlayerOf(context);
+            var player = context._player;
             return player != null && player.IsYourPlayer;
         }
     }

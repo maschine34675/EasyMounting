@@ -1,24 +1,26 @@
-using System.Collections;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using TMPro;
 using EasyMountingClient.Patches;
-using SPT.Reflection.Patching;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Configuration;
+using SPTushonka.Reflection.Patching;
 
 namespace EasyMountingClient
 {
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
-    public class Plugin : BaseUnityPlugin
+    [BepInDependency("com.sptushonka.core", ">=5.0.0")]
+    public class Plugin : BasePlugin
     {
         public const string PluginGuid = "com.maschine.EasyMounting";
         public const string PluginName = "maschine-EasyMounting";
-        public const string PluginVersion = "2.0.1";
+        public const string PluginVersion = "3.0.0";
 
-        public static ManualLogSource Log;
+        public static new ManualLogSource Log;
         internal static ConfigFile BoundConfig;
         public static ConfigEntry<bool> Enabled;
         public static ConfigEntry<bool> IncludeLowPolyCollider;
@@ -35,11 +37,18 @@ namespace EasyMountingClient
 
         private int _patchesApplied;
         private int _patchesTotal;
-        private Coroutine _captureRoutine;
+        private float? _captureAt;
 
-        private void Awake()
+        public override void Load()
         {
-            Log = Logger;
+            Log = base.Log;
+            Initialize();
+            PluginDriver.Owner = this;
+            AddComponent<PluginDriver>();
+        }
+
+        private void Initialize()
+        {
             BoundConfig = Config;
             Enabled = Config.Bind("General", "Enabled", true, Tagged(
                 "Detect Thin Railings (Master Switch)", 100,
@@ -91,8 +100,8 @@ namespace EasyMountingClient
                 "Create Support Package (Hotkey)", 100,
                 "Unbound by default - most players never need this, and a default key is likely to already be " +
                 "taken by another mod or the game itself. Prefer a modifier combination (e.g. Ctrl+F1) over a " +
-                "plain letter: the key is polled directly, so a bare letter can also fire while you type in " +
-                "chat or a search box. Set a key here if you want to " +
+                "plain letter, so the key does not clash with game controls. The hotkey is ignored while a text " +
+                "field has focus. Set a key here if you want to " +
                 "generate a support package: it collects LogOutput.log, both EasyMounting configs, the newest " +
                 "SPT server log and a summary of loaded plugins and active mounting settings into a zip under " +
                 "<GameRoot>/EasyMounting-Support/, then opens Explorer with the zip selected - attach that file " +
@@ -113,8 +122,8 @@ namespace EasyMountingClient
             DebugMountLogging = Config.Bind("Debug", "DebugMountLogging", false, Tagged(
                 "Log Every Mount Attempt", 100,
                 "Trace every mount attempt to the BepInEx log: surface scan result, validation result, computed " +
-                "player stand position, and - on every mount exit - the remaining distance to that position plus " +
-                "which code path triggered the exit. Used to diagnose spots that refuse to mount."));
+                "player stand position, and - on every mount exit - the remaining distance to that position. " +
+                "Used to diagnose spots that refuse to mount."));
 
             EnablePatch(new WidenMountLayerMaskPatch(), "the mount layer mask fix is NOT active");
             EnablePatch(new NormalizeMountAnchorPatch(), "swapped weapon mounting anchors stay broken");
@@ -126,7 +135,6 @@ namespace EasyMountingClient
             EnablePatch(new ProneScanMarkerPatch(), "thin-rail synthesis may misfire after prone scans");
             EnablePatch(new ThinRailSynthesisPatch(), "thin-rail mount synthesis is NOT active");
             EnablePatch(new DebugPointFoundPatch(), "mount debug logging is incomplete");
-            EnablePatch(new DebugNoPointFoundPatch(), "mount debug logging is incomplete");
             EnablePatch(new DebugValidatePointPatch(), "mount debug logging is incomplete");
             EnablePatch(new DebugEnterMountPatch(), "mount debug logging is incomplete");
             EnablePatch(new DebugStartExitMountPatch(), "mount debug logging is incomplete");
@@ -157,11 +165,16 @@ namespace EasyMountingClient
                 new ConfigurationManagerAttributes { DispName = displayName, Order = order });
         }
 
-        private void Update()
+        internal void OnUpdate()
         {
             if (GenerateSupportPackage == null)
             {
                 return;
+            }
+
+            if (_captureAt.HasValue && Time.time >= _captureAt.Value)
+            {
+                FinishArmedCapture();
             }
             if (IsTypingIntoInputField())
             {
@@ -203,10 +216,8 @@ namespace EasyMountingClient
 
         private void OnSupportHotkeyPressed()
         {
-            if (_captureRoutine != null)
+            if (_captureAt.HasValue)
             {
-                StopCoroutine(_captureRoutine);
-                _captureRoutine = null;
                 FinishArmedCapture();
                 return;
             }
@@ -219,20 +230,14 @@ namespace EasyMountingClient
 
             DebugMountLogging.Value = true;
             Log.LogInfo(
-                $"[EasyMounting] Debug logging armed for the support package - try to reproduce the mount issue " +
+                $"Debug logging armed for the support package - try to reproduce the mount issue " +
                 $"now. Capturing automatically in {CaptureWindowSeconds.Value:F0}s, or press " +
                 $"{GenerateSupportPackage.Value} again to capture immediately.");
-            _captureRoutine = StartCoroutine(CaptureAfterDelay());
-        }
-
-        private IEnumerator CaptureAfterDelay()
-        {
-            yield return new WaitForSeconds(CaptureWindowSeconds.Value);
-            _captureRoutine = null;
-            FinishArmedCapture();
+            _captureAt = Time.time + CaptureWindowSeconds.Value;
         }
         private void FinishArmedCapture()
         {
+            _captureAt = null;
             SupportPackage.Generate();
             DebugMountLogging.Value = false;
         }
